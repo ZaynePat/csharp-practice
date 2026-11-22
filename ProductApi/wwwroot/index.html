@@ -68,6 +68,7 @@
             <th>Name</th>
             <th class="num">Quantity</th>
             <th class="num">Price</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody id="product-rows"></tbody>
@@ -93,88 +94,166 @@
     <p id="form-message"></p>
 
     <script>
-            // Builds one table cell. textContent treats the value as plain text,
-            // so a product name that contains HTML can never run as code.
-            function makeCell(value, isNumber) {
-              const cell = document.createElement("td");
-              cell.textContent = value;
-              if (isNumber) {
-                cell.className = "num";
-              }
-              return cell;
-            }
+      // Builds one table cell. textContent treats the value as plain text,
+      // so a product name that contains HTML can never run as code.
+      function makeCell(value, isNumber) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        if (isNumber) {
+          cell.className = "num";
+        }
+        return cell;
+      }
 
-            async function loadProducts() {
-              const message = document.getElementById("message");
-              const tbody = document.getElementById("product-rows");
+      async function loadProducts() {
+        const message = document.getElementById("message");
+        const tbody = document.getElementById("product-rows");
 
-              try {
-                // Ask the API for the products (GET /products)
-                const response = await fetch("/products");
-                if (!response.ok) {
-                  throw new Error("Server answered " + response.status);
-                }
-                const products = await response.json();
+        try {
+          // Ask the API for the products (GET /products)
+          const response = await fetch("/products");
+          if (!response.ok) {
+            throw new Error("Server answered " + response.status);
+          }
+          const products = await response.json();
 
-                // Clear old rows so a reload never duplicates them
-                tbody.innerHTML = "";
+          // Clear old rows so a reload never duplicates them
+          tbody.innerHTML = "";
 
-                if (products.length === 0) {
-                  message.textContent =
-                    "No products yet. Add one with POST /products.";
-                  return;
-                }
+          if (products.length === 0) {
+            message.textContent = "No products yet. Add one bellow";
+            return;
+          }
 
-                message.textContent = products.length + " product(s)";
+          message.textContent = products.length + " product(s)";
 
-                // One table row per product
-                for (const product of products) {
-                  const row = document.createElement("tr");
-                  row.appendChild(makeCell(product.name, false));
-                  row.appendChild(makeCell(product.quantity, true));
-                  row.appendChild(makeCell(product.price.toFixed(2), true));
-                  tbody.appendChild(row);
-                }
-              } catch (error) {
-                console.error(error);
-                message.textContent =
-                  "Could not load products. Check that the server is running.";
-              }
-            }
+          // One table row per product
+          for (const product of products) {
+            const row = document.createElement("tr");
+            row.appendChild(makeCell(product.name, false));
+            row.appendChild(makeCell(product.quantity, true));
+            row.appendChild(makeCell(product.price.toFixed(2), true));
+            const actionsCell = document.createElement("td");
+            // DELETE BUTTON
+            const deleteButton = document.createElement("button");
+            deleteButton.textContent = "Delete";
+            deleteButton.addEventListener("click", function () {
+              deleteProduct(product.name);
+            });
+            //UPDATE BUTTON
+            const updateButton = document.createElement("button");
+            updateButton.textContent = "Update";
+            updateButton.addEventListener("click", function () {
+              updateProduct(product);
+            });
+            actionsCell.appendChild(deleteButton);
+            actionsCell.appendChild(updateButton);
+            row.appendChild(actionsCell);
+            tbody.appendChild(row);
+          }
+        } catch (error) {
+          console.error(error);
+          message.textContent =
+            "Could not load products. Check that the server is running.";
+        }
+      }
 
-            loadProducts();
+      loadProducts();
 
-      document.getElementById("add-form").addEventListener("submit", async function (event) {
-        event.preventDefault();
-
-        const formMessage = document.getElementById("form-message");
-        formMessage.textContent = "";
-
-        const name = document.getElementById("name").value;
-        const quantity = Number(document.getElementById("quantity").value);
-        const price = Number(document.getElementById("price").value);
-
-        const response = await fetch("/products", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name, quantity: quantity, price: price })
+      async function deleteProduct(name) {
+        const response = await fetch("/products/" + encodeURIComponent(name), {
+          method: "DELETE",
         });
 
         if (response.ok) {
-          document.getElementById("name").value = "";
-          document.getElementById("quantity").value = "";
-          document.getElementById("price").value = "";
-          formMessage.textContent = "Product added.";
+          await loadProducts();
+        } else {
+          formMessage.textContent = "Could not delete " + name;
+        }
+      }
+
+      async function updateProduct(product) {
+        const message = document.getElementById("message");
+
+        // this asks for the new quanitity
+        const answer = prompt(
+          "Add a new quantity for " + product.name + ":",
+          product.quantity,
+        );
+        if (answer === null) {
+          return; // the user cancelled
+        }
+
+        // 2. convert it and check it
+        const newQuantity = Number(answer);
+        if (answer.trim() === "" || Number.isNaN(newQuantity)) {
+          message.textContent = "Please enter a number.";
+          return;
+        }
+
+        //sending it to my API
+        const response = await fetch(
+          "/products/" + encodeURIComponent(product.name),
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: product.name,
+              quantity: newQuantity,
+              price: product.price,
+            }),
+          },
+        );
+
+        if (response.ok) {
           await loadProducts();
         } else {
           const data = await response.json();
           if (typeof data === "string") {
-            formMessage.textContent = data;
+            message.textContent = data;
           } else {
-            formMessage.textContent = "The server rejected that product.";
+            message.textContent = "Could not update " + product.name + ".";
           }
         }
-      });
+      }
+
+      document
+        .getElementById("add-form")
+        .addEventListener("submit", async function (event) {
+          event.preventDefault();
+
+          const formMessage = document.getElementById("form-message");
+          formMessage.textContent = "";
+
+          const name = document.getElementById("name").value;
+          const quantity = Number(document.getElementById("quantity").value);
+          const price = Number(document.getElementById("price").value);
+
+          const response = await fetch("/products", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: name,
+              quantity: quantity,
+              price: price,
+            }),
+          });
+
+          if (response.ok) {
+            document.getElementById("name").value = "";
+            document.getElementById("quantity").value = "";
+            document.getElementById("price").value = "";
+            formMessage.textContent = "Product added.";
+            await loadProducts();
+          } else {
+            const data = await response.json();
+            if (typeof data === "string") {
+              formMessage.textContent = data;
+            } else {
+              formMessage.textContent = "The server rejected that product.";
+            }
+          }
+        });
     </script>
   </body>
 </html>
