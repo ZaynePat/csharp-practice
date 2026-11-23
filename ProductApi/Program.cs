@@ -1,24 +1,19 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<InventoryDb>(options => options.UseSqlite("Data Source=inventory.db"));
 var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<InventoryDb>();
+    db.Database.EnsureCreated();
+}
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-List<Product> products = ProductStorage.Load();
-
-app.MapGet("/products", () => products);
-app.MapGet("/products/low", () =>
-{
-    List<Product> low = new List<Product>();
-    foreach (Product product in products)
-    {
-        if (product.Quantity <= 5)
-        {
-            low.Add(product);
-        }
-    }
-    return low;
-});
+app.MapGet("/products", (InventoryDb db) => db.Products.ToList());
+app.MapGet("/products/low", (InventoryDb db) =>
+    db.Products.Where(p => p.Quantity <= 5).ToList());
 
 app.MapPost("/products", (Product newProduct) =>
 {
@@ -54,7 +49,7 @@ app.MapPost("/products", (Product newProduct) =>
 
 app.MapDelete("/products/{name}", (string name) =>
 {
-  
+
     Product? found = null;
     foreach (Product product in products)
     {
@@ -98,6 +93,7 @@ app.Run();
 
 class Product
 {
+    public int Id { get; set; } // new addition
     public string Name { get; set; } = "";
     public int Quantity { get; set; }
     public decimal Price { get; set; }
@@ -167,4 +163,11 @@ static class ProductStorage
         return product;
 
     }
+
 }
+    class InventoryDb : DbContext
+    {
+        public InventoryDb(DbContextOptions<InventoryDb> options) : base(options) { }
+
+        public DbSet<Product> Products => Set<Product>();
+    }
