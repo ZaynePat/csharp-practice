@@ -54,7 +54,7 @@ app.MapPost("/products", (Product newProduct) =>
 
 app.MapDelete("/products/{name}", (string name) =>
 {
-    // stage 2: find the product
+  
     Product? found = null;
     foreach (Product product in products)
     {
@@ -63,12 +63,10 @@ app.MapDelete("/products/{name}", (string name) =>
             found = product;
         }
     }
-    // stage 2: handle "not found"
     if (found == null)
     {
         return Results.NotFound("Product not found.");
     }
-    // stage 3: remove it and reply
     products.Remove(found);
     ProductStorage.Save(products);
     return Results.Ok("Removed.");
@@ -111,7 +109,7 @@ static class ProductStorage
 
     public static void Save(List<Product> products)
     {
-        List<string> lines = new List<string>();// 1. create a List<string> called lines
+        List<string> lines = new List<string>();
         foreach (Product product in products)
         {
             string price = product.Price.ToString(CultureInfo.InvariantCulture);
@@ -168,6 +166,5 @@ static class ProductStorage
         product.Price = price;
         return product;
 
-        //add the delete button tomorrow
     }
 }
