@@ -1,0 +1,4 @@
+#Local Files for testing
+*.db
+*.db-shm
+*.db-wal
