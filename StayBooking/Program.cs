@@ -73,11 +73,80 @@ using (var scope = app.Services.CreateScope())
                 ImageUrl = "/images/room7.jpg"
             }
         );
+    if (!db.Bookings.Any())
+    {
+        db.Bookings.Add(new Booking
+        {
+            RoomId = 1,
+            GuestName = "Test Guest",
+            Email = "test@example.com",
+            CheckIn = new DateOnly(2026, 12, 10),
+            CheckOut = new DateOnly(2026, 12, 15),
+            Guests = 1,
+            Status = "Confirmed",
+            TotalPrice = 5 * 70m
+        });
+        db.SaveChanges();
+    }
     db.SaveChanges();
 }
 
 app.MapGet("/rooms", (StayDb db) => db.Rooms.ToList());
+app.MapGet("/bookings", (StayDb db) => db.Bookings.ToList());
 
+app.MapGet("/rooms/available", (DateOnly checkIn, DateOnly checkOut, int guests, StayDb db) =>
+{
+    DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+    // This is to check if the check in is set into past date.
+    if (checkIn < today)
+    {
+        return Results.BadRequest("Check-in can't be in the past.");
+    }
+    // This will check if the checkout is the same day as the check in.
+    if (checkOut <= checkIn)
+    {
+        return Results.BadRequest("Check-out must be after check-in.");
+    }
+    // This will check if theres a guest < 1.
+    if (guests < 1)
+    {
+        return Results.BadRequest("At least 1 guest is required.");
+    }
+
+    List<Room> rooms = db.Rooms.Where(r => r.MaxGuests >= guests).ToList();
+
+    List<Booking> bookings = db.Bookings.Where(b => b.Status != "Cancelled").ToList();
+
+    List<Room> available = new List<Room>();
+    foreach (Room room in rooms)
+    {
+        bool isFree = true;
+        foreach (Booking booking in bookings)
+        {
+            // if booking.RoomId == room.Id AND Overlaps(...) -> isFree = false;
+            if (booking.RoomId == room.Id && BookingRules.Overlaps(booking.CheckIn, booking.CheckOut, checkIn, checkOut))
+            {
+                isFree = false;
+            }
+        }
+        if (isFree)
+        {
+            available.Add(room);
+        }
+    }
+    return Results.Ok(available);
+});
+
+app.MapPost("/bookings", (Booking booking, StayDb db) =>
+{
+    // 1. the room exists
+    // 2. guest details
+    // 3. dates
+    // 4. guest count
+    // 5. no overlap with an existing booking for that room
+    // 6. set the server-controlled fields and save
+    // 7. return the booking
+});
 app.Run();
 
 class Room
@@ -100,6 +169,9 @@ class Booking
     public DateOnly CheckIn { get; set; }
     public DateOnly CheckOut { get; set; }
     public int Guests { get; set; }
+    public string Status { get; set; } = "Confirmed";
+    public decimal TotalPrice { get; set; } = 0;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
 }
 
 class StayDb : DbContext
@@ -108,4 +180,16 @@ class StayDb : DbContext
 
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Booking> Bookings => Set<Booking>();
+}
+
+static class BookingRules
+{
+    public static bool Overlaps(DateOnly aIn, DateOnly aOut, DateOnly bIn, DateOnly bOut)
+    {
+        bool aEndsBeforeBStarts = aOut <= bIn;
+        bool bEndsBeforeAStarts = bOut <= aIn;
+        bool theyAreApart = aEndsBeforeBStarts || bEndsBeforeAStarts;
+
+        return !theyAreApart;
+    }
 }
