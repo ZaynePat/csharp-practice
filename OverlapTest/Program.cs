@@ -18,11 +18,8 @@ Check(10, 15, true);    // identical
 
 static bool Overlaps(DateOnly aIn, DateOnly aOut, DateOnly bIn, DateOnly bOut)
 {
-    // 1. bool aEndsBeforeBStarts = ...;   (aOut compared with bIn)
     bool aEndsBeforeBStarts = aOut <= bIn;
-    // 2. bool bEndsBeforeAStarts = ...;   (bOut compared with aIn)
     bool bEndsBeforeAStarts = bOut <= aIn;
-    // 3. return the opposite of "either of those is true"
     bool theyAreApart = aEndsBeforeBStarts || bEndsBeforeAStarts;
 
     return !theyAreApart;

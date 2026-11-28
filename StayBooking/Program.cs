@@ -140,6 +140,7 @@ app.MapGet("/rooms/available", (DateOnly checkIn, DateOnly checkOut, int guests,
 app.MapPost("/bookings", (Booking booking, StayDb db) =>
 {
     // 1. the room exists
+    
     // 2. guest details
     // 3. dates
     // 4. guest count
