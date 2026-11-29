@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<StayDb>(options => options.UseSqlite("Data Source=stay.db"));
@@ -137,17 +138,97 @@ app.MapGet("/rooms/available", (DateOnly checkIn, DateOnly checkOut, int guests,
     return Results.Ok(available);
 });
 
+
 app.MapPost("/bookings", (Booking booking, StayDb db) =>
 {
-    // 1. the room exists
+    // Stage 1: Clean input
+    booking.GuestName = booking.GuestName?.Trim() ?? "";
+    booking.Email = booking.Email?.Trim() ?? "";
+
+    // Stage 2: Validate Booking model
+    var validationResults = new List<ValidationResult>();
+    var context = new ValidationContext(booking);
+
+    bool isValid = Validator.TryValidateObject(
+        booking,
+        context,
+        validationResults,
+        validateAllProperties: true
+    );
+
+    if (!isValid)
+    {
+        return Results.BadRequest(
+            validationResults.Select(v => v.ErrorMessage)
+        );
+    }
+
+    // Stage 3: Check room
+    Room? room = db.Rooms.FirstOrDefault(
+        r => r.Id == booking.RoomId
+    );
+
+    if (room == null)
+    {
+        return Results.NotFound("Room not found.");
+    }
+
+    // Stage 4: Validate dates and guests
+    DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+
+    if (booking.CheckIn < today)
+    {
+        return Results.BadRequest("Check-in can't be in the past.");
+    }
+
+    if (booking.CheckOut <= booking.CheckIn)
+    {
+        return Results.BadRequest("Check-out must be after check-in.");
+    }
+
+    if (booking.Guests < 1)
+    {
+        return Results.BadRequest("At least 1 guest is required.");
+    }
+
+    if (booking.Guests > room.MaxGuests)
+    {
+        return Results.BadRequest(
+            $"This room allows at most {room.MaxGuests} guests."
+        );
+    }
+
+    // Stage 5: Check booking conflicts
+    // Stage 5: Check booking conflicts
+    bool hasConflict = db.Bookings.Any(b =>
+        b.RoomId == booking.RoomId &&
+        b.Status != "Cancelled" &&
+        b.CheckIn < booking.CheckOut &&
+        booking.CheckIn < b.CheckOut
+    );
+
+    if (hasConflict)
+    {
+        return Results.BadRequest(
+            "Room is already booked for these dates."
+        );
+    }
     
-    // 2. guest details
-    // 3. dates
-    // 4. guest count
-    // 5. no overlap with an existing booking for that room
-    // 6. set the server-controlled fields and save
-    // 7. return the booking
+    // Stage 6: Calculate and save booking
+    booking.Id = 0;
+    booking.Status = "Confirmed";
+
+    int nights = booking.CheckOut.DayNumber -
+                 booking.CheckIn.DayNumber;
+
+    booking.TotalPrice = nights * room.PricePerNight;
+
+    db.Bookings.Add(booking);
+    db.SaveChanges();
+
+    return Results.Ok(booking);
 });
+
 app.Run();
 
 class Room
@@ -165,10 +246,17 @@ class Booking
 {
     public int Id { get; set; }
     public int RoomId { get; set; }
+
+    [Required(ErrorMessage = "Guest name should not be empty")]
     public string GuestName { get; set; } = "";
+
+    [Required(ErrorMessage = "Guest Email should not be empty")]
+    [EmailAddress(ErrorMessage = "Invalid email format")]
     public string Email { get; set; } = "";
+
     public DateOnly CheckIn { get; set; }
     public DateOnly CheckOut { get; set; }
+    [Range(1, int.MaxValue)]
     public int Guests { get; set; }
     public string Status { get; set; } = "Confirmed";
     public decimal TotalPrice { get; set; } = 0;
