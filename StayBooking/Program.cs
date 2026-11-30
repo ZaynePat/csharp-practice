@@ -138,7 +138,7 @@ app.MapGet("/rooms/available", (DateOnly checkIn, DateOnly checkOut, int guests,
     return Results.Ok(available);
 });
 
-
+// for bookings with input validation
 app.MapPost("/bookings", (Booking booking, StayDb db) =>
 {
     // Stage 1: Clean input
