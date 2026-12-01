@@ -197,8 +197,6 @@ app.MapPost("/bookings", (Booking booking, StayDb db) =>
             $"This room allows at most {room.MaxGuests} guests."
         );
     }
-
-    // Stage 5: Check booking conflicts
     // Stage 5: Check booking conflicts
     bool hasConflict = db.Bookings.Any(b =>
         b.RoomId == booking.RoomId &&
@@ -213,7 +211,7 @@ app.MapPost("/bookings", (Booking booking, StayDb db) =>
             "Room is already booked for these dates."
         );
     }
-    
+
     // Stage 6: Calculate and save booking
     booking.Id = 0;
     booking.Status = "Confirmed";
@@ -226,6 +224,22 @@ app.MapPost("/bookings", (Booking booking, StayDb db) =>
     db.Bookings.Add(booking);
     db.SaveChanges();
 
+    return Results.Ok(booking);
+});
+
+app.MapPut("/bookings/{id}/cancel", (int id, StayDb db) =>
+{
+    Booking? booking = db.Bookings.FirstOrDefault(b => b.Id == id);
+    if (booking == null)
+    {
+        return Results.NotFound("Booking not found.");
+    }
+    if (string.Equals(booking.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+    {
+        return Results.BadRequest("Booking is already cancelled.");
+    }
+    booking.Status = "Cancelled";
+    db.SaveChanges();
     return Results.Ok(booking);
 });
 
