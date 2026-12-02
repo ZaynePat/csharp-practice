@@ -230,14 +230,17 @@ app.MapPost("/bookings", (Booking booking, StayDb db) =>
 app.MapPut("/bookings/{id}/cancel", (int id, StayDb db) =>
 {
     Booking? booking = db.Bookings.FirstOrDefault(b => b.Id == id);
+    // for checking if the booking exist
     if (booking == null)
     {
         return Results.NotFound("Booking not found.");
     }
+    //if the status is cancelled already it will stop it from cancelling again
     if (string.Equals(booking.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
     {
         return Results.BadRequest("Booking is already cancelled.");
     }
+    // changing the status to cancelled if users choose to cancel it
     booking.Status = "Cancelled";
     db.SaveChanges();
     return Results.Ok(booking);
