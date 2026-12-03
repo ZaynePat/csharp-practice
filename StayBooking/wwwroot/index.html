@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StayBooking</title>
+    <style>
+      :root {
+        --accent: #0f766e;
+        --accent-dark: #0b5a54;
+        --text: #1f2933;
+        --muted: #6b7280;
+        --bg: #f7f8f9;
+        --card: #ffffff;
+        --border: #e3e6ea;
+        --radius: 12px;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      header {
+        background: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 1rem;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.25rem;
+        color: var(--accent);
+      }
+      main {
+        max-width: 64rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 3rem;
+      }
+
+      form.search {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1rem;
+      }
+      label {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin-bottom: 0.25rem;
+      }
+      input {
+        width: 100%;
+        padding: 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font: inherit;
+      }
+      button {
+        background: var(--accent);
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 0.7rem 1.2rem;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--accent-dark);
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid rgba(15, 118, 110, 0.4);
+        outline-offset: 2px;
+      }
+
+      #status {
+        margin: 1.5rem 0 1rem;
+        color: var(--muted);
+      }
+      #status.error {
+        color: #b42318;
+      }
+      .grid {
+        display: grid;
+        gap: 1.25rem;
+        grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .card img {
+        width: 100%;
+        height: 11rem;
+        object-fit: cover;
+        display: block;
+      }
+      .card .body {
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        flex: 1;
+      }
+      .card h3 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .tag {
+        font-size: 0.75rem;
+        color: var(--accent);
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .desc {
+        color: var(--muted);
+        font-size: 0.9rem;
+        flex: 1;
+      }
+      .price {
+        font-weight: 600;
+      }
+      .total {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header><h1>StayBooking</h1></header>
+
+    <main>
+      <form class="search" id="search-form">
+        <div>
+          <label for="checkIn">Check-in</label
+          ><input id="checkIn" type="date" required />
+        </div>
+        <div>
+          <label for="checkOut">Check-out</label
+          ><input id="checkOut" type="date" required />
+        </div>
+        <div>
+          <label for="guests">Guests</label
+          ><input id="guests" type="number" min="1" value="2" required />
+        </div>
+        <div style="align-self: end">
+          <button type="submit">Search rooms</button>
+        </div>
+      </form>
+
+      <p id="status">Pick your dates to see available rooms.</p>
+      <div class="grid" id="rooms"></div>
+    </main>
+
+    <script>
+      const CURRENCY = "$"; // change to your own symbol
+
+      function nightsBetween(checkIn, checkOut) {
+        const start = new Date(checkIn);
+        const end = new Date(checkOut);
+        const result = end - start;
+        return Math.round(result / 86400000);
+      }
+
+      async function readError(response) {
+        try {
+          const data = await response.json();
+          if (typeof data === "string") return data;
+          if (Array.isArray(data)) return data.join(" ");
+        } catch (error) {
+          // the body wasn't JSON, so fall through
+        }
+        return "Something went wrong. Please check your dates and try again.";
+      }
+
+      function makeCard(room, nights) {
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const image = document.createElement("img");
+        image.src = room.imageUrl;
+        image.alt = room.name;
+        card.appendChild(image);
+
+        const body = document.createElement("div");
+        body.className = "body";
+
+        // Room type
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = room.type;
+        body.appendChild(tag);
+
+        // Room name
+        const title = document.createElement("h3");
+        title.textContent = room.name;
+        body.appendChild(title);
+
+        // Room description
+        const desc = document.createElement("p");
+        desc.className = "desc";
+        desc.textContent = room.description;
+        body.appendChild(desc);
+
+        // Price per night
+        const price = document.createElement("p");
+        price.className = "price";
+        price.textContent =
+          CURRENCY + room.pricePerNight.toFixed(2) + " / night";
+        body.appendChild(price);
+
+        // Total price
+        const total = document.createElement("p");
+        total.className = "total";
+        total.textContent =
+          nights +
+          " night(s): " +
+          CURRENCY +
+          (nights * room.pricePerNight).toFixed(2);
+        body.appendChild(total);
+
+        // Book button
+        const button = document.createElement("button");
+        button.textContent = "Book";
+        body.appendChild(button);
+
+        card.appendChild(body);
+
+        return card;
+      }
+
+      document
+        .getElementById("search-form")
+        .addEventListener("submit", async function (event) {
+          event.preventDefault();
+
+          const checkIn = document.getElementById("checkIn").value;
+          const checkOut = document.getElementById("checkOut").value;
+          const guests = document.getElementById("guests").value;
+
+          const status = document.getElementById("status");
+          const grid = document.getElementById("rooms");
+          grid.innerHTML = "";
+          status.className = "";
+          status.textContent = "Searching...";
+
+          let response;
+          try {
+            response = await fetch(
+              `/rooms/available?checkIn=${checkIn}&checkOut=${checkOut}&guests=${guests}`,
+            );
+          } catch (error) {
+            status.className = "error";
+            status.textContent = "Could not reach the server.";
+            return;
+          }
+
+          if (!response.ok) {
+            status.className = "error";
+            status.textContent = await readError(response);
+            return;
+          }
+          const rooms = await response.json();
+
+          if (rooms.length === 0) {
+            status.textContent = "No rooms are free for those dates.";
+            return;
+          }
+          status.textContent = rooms.length + " room(s) available";
+          const nights = nightsBetween(checkIn, checkOut);
+          for (const room of rooms) {
+            grid.appendChild(makeCard(room, nights));
+          }
+        });
+    </script>
+  </body>
+</html>
