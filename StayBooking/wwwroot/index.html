@@ -171,8 +171,8 @@
     </main>
 
     <script>
-      const CURRENCY = "$"; // change to your own symbol
-
+      const CURRENCY = "$";
+      // checking the time in and out 
       function nightsBetween(checkIn, checkOut) {
         const start = new Date(checkIn);
         const end = new Date(checkOut);
@@ -261,7 +261,7 @@
           grid.innerHTML = "";
           status.className = "";
           status.textContent = "Searching...";
-
+          // for checking if the server is up
           let response;
           try {
             response = await fetch(
@@ -279,7 +279,7 @@
             return;
           }
           const rooms = await response.json();
-
+          //to check if there are no rooms 
           if (rooms.length === 0) {
             status.textContent = "No rooms are free for those dates.";
             return;
