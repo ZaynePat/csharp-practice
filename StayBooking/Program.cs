@@ -5,6 +5,7 @@ builder.Services.AddDbContext<StayDb>(options => options.UseSqlite("Data Source=
 var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+// this is to occcupy the database with sample data
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<StayDb>();

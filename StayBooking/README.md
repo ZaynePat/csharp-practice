@@ -210,6 +210,7 @@ StayBooking/
 - [ ] Booking form with the server's error messages shown on the page
 - [ ] Confirmation view
 - [ ] Simple admin page to add rooms and view bookings
+- [ ] Deploy it in a test server
 
 ## What I practiced
 
