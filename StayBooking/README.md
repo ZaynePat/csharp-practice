@@ -220,3 +220,7 @@ StayBooking/
 - Never trusting the client for values like status and price
 - Entity Framework Core with SQLite, including seeding data and translating conditions to database queries
 - Testing an API by hand with scripted requests, and reading the results against expected outcomes
+
+## LIMITATIONS
+
+- Due to tokens limitation im limited on what i can learn for now
